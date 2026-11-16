@@ -27,6 +27,18 @@ ifneq (,$(filter userdebug eng,$(TARGET_BUILD_VARIANT)))
 include device/google/sdv/sdv_base/sdv_sample_ethernet_setup.mk
 include device/google/sdv/sdv_base/sdv_samples_base_services.mk
 include device/google/sdv/sdv_core_base/sdv_samples_all.mk
+
+# The SDV sample OTA configuration defaults system and product post-install
+# filesystem types to EROFS. gen4_gvm_sdv builds both images as ext4, so the
+# payload metadata must be overridden to allow update_engine to mount them.
+AB_OTA_POSTINSTALL_CONFIG := $(subst FILESYSTEM_TYPE_product=erofs,FILESYSTEM_TYPE_product=ext4,$(AB_OTA_POSTINSTALL_CONFIG))
+AB_OTA_POSTINSTALL_CONFIG := $(subst FILESYSTEM_TYPE_system=erofs,FILESYSTEM_TYPE_system=ext4,$(AB_OTA_POSTINSTALL_CONFIG))
+
+# This hook only validates SDV sample data after mounting the new system image.
+# It is not required by the SDV sample applications and cannot execute in the
+# gen4_gvm_sdv OTA post-install environment; disable it to prevent OTA failure.
+AB_OTA_POSTINSTALL_CONFIG := $(subst RUN_POSTINSTALL_system=true,RUN_POSTINSTALL_system=false,$(AB_OTA_POSTINSTALL_CONFIG))
+
 endif
 
 # Inlined from device/qcom/qssi_au/qssi_au.mk
@@ -247,6 +259,8 @@ PRODUCT_PACKAGES += \
 # system image is missing /system/bin/sh, toybox and /system/etc/mkshrc, so
 # 'adb shell' lands on a bare "$" with no PATH tools.
 PRODUCT_PACKAGES += shell_and_utilities_system
+# Required by Virtual A/B OTA updates to create compressed snapshot (COW) images.
+PRODUCT_PACKAGES += gsid
 
 # When QSSI's standalone /system and /product are merged over a vendor
 # build (e.g. gen4_gvm_sdv), Android init resolves the unqualified
